@@ -1,0 +1,5 @@
+Unsupervised learning is a type of machine learning where the model learns patterns from unlabeled data. Unlike supervised learning, it does not rely on predefined outputs. Instead, the algorithm tries to group, cluster, or reduce data based on similarities or structures found within the dataset.
+
+The most common techniques include Clustering (like K-Means, Hierarchical Clustering) and Dimensionality Reduction (like PCA – Principal Component Analysis). These are used for pattern discovery, anomaly detection, customer segmentation, and data visualization.
+
+Since there are no labels, evaluating model performance can be tricky. It’s ideal for exploratory data analysis and situations where labeled data is not available.
