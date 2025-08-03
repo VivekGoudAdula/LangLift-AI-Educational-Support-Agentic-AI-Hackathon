@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Code, Play, Copy, Download, BookOpen, Terminal, Lightbulb, Cpu } from 'lucide-react';
+import { Play, Copy, Download, BookOpen, Terminal, Lightbulb, Cpu } from 'lucide-react';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
+import { BackButton } from '../ui/BackButton';
 import { APIService } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
@@ -11,7 +12,11 @@ const formatExplanation = (text: string) => {
   return text.replace(/##|\*/g, ''); // Remove ## and * characters
 };
 
-export function CodeExplainer() {
+interface CodeExplainerProps {
+  onBack?: () => void;
+}
+
+export function CodeExplainer({ onBack }: CodeExplainerProps) {
   const [code, setCode] = useState('');
   const [explanation, setExplanation] = useState('');
   const [loading, setLoading] = useState(false);
@@ -76,7 +81,18 @@ export function CodeExplainer() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="max-w-4xl mx-auto p-4 mt-16 space-y-6">
+      <div className="flex justify-between items-center">
+        <button
+          onClick={onBack}
+          className="flex items-center space-x-1 text-gray-600 hover:text-gray-900 transition-colors"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+            <path fillRule="evenodd" d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z" clipRule="evenodd" />
+          </svg>
+          <span>Back to Dashboard</span>
+        </button>
+      </div>
       {/* Feature Highlight Banner */}
       <motion.div
         initial={{ opacity: 0, y: -20 }}

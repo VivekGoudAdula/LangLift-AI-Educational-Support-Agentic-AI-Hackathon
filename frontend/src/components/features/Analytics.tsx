@@ -1,8 +1,9 @@
-import React from 'react';
+
 import { motion } from 'framer-motion';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import { TrendingUp, Target, Clock, Award } from 'lucide-react';
 import { Card } from '../ui/Card';
+import { BackButton } from '../ui/BackButton';
 import { mockAnalytics } from '../../lib/supabase';
 
 const languageUsage = [
@@ -23,6 +24,9 @@ const topicDifficulty = [
 export function Analytics() {
   return (
     <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <BackButton className="mb-4" />
+      </div>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         {[
           { title: 'Total Learning Hours', value: '47.5h', icon: Clock, color: 'from-blue-500 to-blue-600' },

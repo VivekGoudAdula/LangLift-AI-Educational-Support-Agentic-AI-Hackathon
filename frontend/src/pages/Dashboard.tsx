@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Upload, Code } from 'lucide-react';
+import { Upload, Headphones, Code } from 'lucide-react';
 import { Header } from '../components/layout/Header';
 import { Sidebar } from '../components/layout/Sidebar';
 import { StatsCards } from '../components/dashboard/StatsCards';
@@ -10,7 +10,9 @@ import { DocumentUpload } from '../components/features/DocumentUpload';
 import { CodeExplainer } from '../components/features/CodeExplainer';
 import { Analytics } from '../components/features/Analytics';
 import { Settings } from '../components/features/Settings';
+import VoiceSearchCard from '../components/features/VoiceSearchCard';
 import { useAuth } from '../contexts/AuthContext';
+import { BackButton } from '../components/ui/BackButton';
 
 export function Dashboard() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -22,10 +24,13 @@ export function Dashboard() {
       case 'dashboard':
         return (
           <div className="space-y-6">
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900">
-                Welcome back, {user?.name}! 👋
-              </h1>
+            <div className="flex items-center gap-4">
+              <BackButton className="md:hidden" />
+              <div>
+                <h1 className="text-2xl font-bold text-gray-900">
+                  Welcome back, {user?.name}! 👋
+                </h1>
+              </div>
               <p className="text-gray-600 mt-1">
                 Continue your learning journey in {user?.preferredLanguage === 'hi' ? 'Hindi' : 'your preferred language'}
               </p>
@@ -51,14 +56,29 @@ export function Dashboard() {
               <motion.div
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
-                onClick={() => setActiveTab('code')}
+                onClick={() => setActiveTab('listening')}
                 className="bg-gradient-to-r from-green-500 to-teal-500 text-white p-6 rounded-xl cursor-pointer shadow-lg hover:shadow-xl transition-all"
+              >
+                <div className="flex items-center space-x-3">
+                  <Headphones className="h-8 w-8" />
+                  <div>
+                    <h3 className="font-bold text-lg">Voice Search</h3>
+                    <p className="text-green-100 text-sm">Tap words for explanations</p>
+                  </div>
+                </div>
+              </motion.div>
+              
+              <motion.div
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                onClick={() => setActiveTab('code')}
+                className="bg-gradient-to-r from-purple-500 to-pink-500 text-white p-6 rounded-xl cursor-pointer shadow-lg hover:shadow-xl transition-all"
               >
                 <div className="flex items-center space-x-3">
                   <Code className="h-8 w-8" />
                   <div>
                     <h3 className="font-bold text-lg">Code Explainer</h3>
-                    <p className="text-green-100 text-sm">Understand code logic</p>
+                    <p className="text-purple-100 text-sm">Understand code logic</p>
                   </div>
                 </div>
               </motion.div>
@@ -72,9 +92,14 @@ export function Dashboard() {
           </div>
         );
       case 'upload':
-        return <DocumentUpload />;
+        return <DocumentUpload onBack={() => setActiveTab('dashboard')} />;
+      case 'listening':
+        return <VoiceSearchCard 
+          preferredLanguage={user?.preferredLanguage}
+          onBack={() => setActiveTab('dashboard')}
+        />;
       case 'code':
-        return <CodeExplainer />;
+        return <CodeExplainer onBack={() => setActiveTab('dashboard')} />;
       case 'analytics':
         return <Analytics />;
       case 'settings':
@@ -96,7 +121,7 @@ export function Dashboard() {
           onTabChange={setActiveTab}
         />
         
-        <main className="flex-1 p-6">
+        <main className="flex-1 p-6 pt-24 md:pt-6">
           <motion.div
             key={activeTab}
             initial={{ opacity: 0, y: 20 }}

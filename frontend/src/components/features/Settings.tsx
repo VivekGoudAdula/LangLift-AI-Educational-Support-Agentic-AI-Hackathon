@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { User, Globe, Book, Bell, Shield, Download } from 'lucide-react';
+import { User, Globe, Bell, Download } from 'lucide-react';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { Select } from '../ui/Select';
+import { BackButton } from '../ui/BackButton';
 import { useAuth } from '../../contexts/AuthContext';
 import { SUPPORTED_LANGUAGES, FIELDS_OF_STUDY } from '../../lib/constants';
 import toast from 'react-hot-toast';
@@ -37,6 +38,9 @@ export function Settings() {
 
   return (
     <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <BackButton className="mb-4" />
+      </div>
       <Card className="p-6">
         <div className="flex items-center space-x-3 mb-6">
           <User className="h-6 w-6 text-blue-600" />

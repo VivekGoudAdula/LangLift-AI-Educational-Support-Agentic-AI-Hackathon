@@ -19,7 +19,9 @@ import docx
 import magic
 from jose import JWTError, jwt
 from passlib.context import CryptContext
-from gtts import gTTS
+import pyttsx3
+import io
+import base64
 import base64
 
 # Import database models and utilities
@@ -93,15 +95,18 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
 
 # Initialize Gemini
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+if not GEMINI_API_KEY:
+    logger.error("GEMINI_API_KEY not found in environment variables")
+    raise ValueError("GEMINI_API_KEY environment variable is not set")
+
 try:
-    GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-    if not GEMINI_API_KEY:
-        raise ValueError("GEMINI_API_KEY environment variable not set")
     genai.configure(api_key=GEMINI_API_KEY)
     model = genai.GenerativeModel('gemini-1.5-flash')
+    logger.info("Successfully initialized Gemini model")
 except Exception as e:
     logger.error(f"Failed to initialize Gemini: {e}")
-    model = None
+    raise
 
 # Pydantic Models
 class UserBase(BaseModel):
@@ -326,61 +331,106 @@ def read_root():
 
 @app.post("/api/query")
 async def process_query(request: QueryRequest):
-    print(f"Received query: {request.query} with language: {getattr(request, 'language', 'en')}")
+    logger.info(f"Received query: {request.query} with language: {getattr(request, 'language', 'en')}")
     try:
+        if not model:
+            raise HTTPException(status_code=500, detail="Gemini model not initialized")
+            
         # Get the target language from the request, default to English
         target_language = getattr(request, 'language', 'en').lower()
         
         # Language code mapping for gTTS
         language_map = {
-            'en': 'en',
-            'hi': 'hi',  # Hindi
-            'te': 'te',  # Telugu
-            'ta': 'ta',  # Tamil
-            'kn': 'kn',  # Kannada
-            'ml': 'ml',  # Malayalam
-            'mr': 'mr',  # Marathi
-            'bn': 'bn',  # Bengali
-            'gu': 'gu',  # Gujarati
-            'pa': 'pa',  # Punjabi
-            'or': 'or',  # Odia
-            'as': 'as',  # Assamese
-            'kok': 'kok',  # Konkani
-            'sa': 'sa',  # Sanskrit
-            'ur': 'ur',  # Urdu
+            'en': 'en', 'hi': 'hi', 'te': 'te', 'ta': 'ta', 'kn': 'kn',
+            'ml': 'ml', 'mr': 'mr', 'bn': 'bn', 'gu': 'gu', 'pa': 'pa',
+            'or': 'or', 'as': 'as', 'kok': 'kok', 'sa': 'sa', 'ur': 'ur'
         }
         
         # Default to English if language not supported
         lang_code = language_map.get(target_language, 'en')
         
-        # Generate a response using the generative model in the target language
-        prompt = f"Explain the concept of {request.query} in simple terms in {target_language} language."
-        print("Generating text response...")
-        response = model.generate_content(prompt)
-        text_response = response.text
-        print(f"Generated text: {text_response[:100]}...")
+        try:
+            # Generate a response using the generative model in the target language
+            prompt = f"""
+            Explain the following concept in simple terms in {target_language} language.
+            Keep the explanation clear, concise, and easy to understand.
+            
+            Concept: {request.query}
+            """
+            
+            logger.info("Generating response from Gemini...")
+            response = model.generate_content(prompt)
+            
+            if not response or not hasattr(response, 'text') or not response.text:
+                raise ValueError("No valid response generated from Gemini")
+                
+            text_response = response.text.strip()
+            logger.info(f"Generated response: {text_response[:200]}...")
 
-        # Convert the text response to audio in the target language
-        print(f"Converting to {target_language} audio...")
-        tts = gTTS(text=text_response, lang=lang_code, slow=False)
-        audio_fp = "temp_audio.mp3"
-        tts.save(audio_fp)
-
-        # Encode the audio file to base64
-        print("Encoding audio to base64...")
-        with open(audio_fp, "rb") as f:
-            audio_b64 = base64.b64encode(f.read()).decode('utf-8')
-        
-        os.remove(audio_fp)
-
-        print("Sending response to frontend.")
-        return {
-            "text": text_response,
-            "audio": audio_b64
-        }
+            # Convert the text response to audio with male voice and faster rate
+            logger.info(f"Generating audio with male voice and faster rate...")
+            
+            # Initialize pyttsx3 engine
+            engine = pyttsx3.init()
+            
+            # Set properties for male voice and faster rate
+            voices = engine.getProperty('voices')
+            # Try to find a male voice (index 0 is usually male, but this can vary by system)
+            try:
+                for voice in voices:
+                    if 'male' in voice.name.lower():
+                        engine.setProperty('voice', voice.id)
+                        break
+                else:
+                    # If no male voice found, use the first available voice
+                    engine.setProperty('voice', voices[0].id)
+            except Exception as e:
+                logger.warning(f"Could not set male voice: {e}")
+            
+            # Increase speech rate (default is 200, higher is faster)
+            engine.setProperty('rate', 250)
+            
+            # Save speech to a temporary file
+            with tempfile.NamedTemporaryFile(delete=False, suffix='.mp3') as fp:
+                temp_audio_path = fp.name
+                
+            # Save to file
+            engine.save_to_file(text_response, temp_audio_path)
+            engine.runAndWait()
+            
+            try:
+                # Encode the audio file to base64
+                with open(temp_audio_path, "rb") as f:
+                    audio_b64 = base64.b64encode(f.read()).decode('utf-8')
+                
+                logger.info("Successfully generated response and audio")
+                return {
+                    "text": text_response,
+                    "audio": audio_b64
+                }
+                    
+            finally:
+                # Clean up the temporary file
+                try:
+                    os.unlink(temp_audio_path)
+                except Exception as e:
+                    logger.warning(f"Failed to delete temporary audio file: {e}")
+                    
+        except Exception as e:
+            logger.error(f"Error generating content: {str(e)}", exc_info=True)
+            raise HTTPException(
+                status_code=500,
+                detail=f"Error generating content: {str(e)}"
+            )
+            
+    except HTTPException:
+        raise
     except Exception as e:
-        print(f"An error occurred: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"Unexpected error in process_query: {str(e)}", exc_info=True)
+        raise HTTPException(
+            status_code=500,
+            detail=f"An unexpected error occurred: {str(e)}"
+        )
 
 # Authentication Endpoints
 
@@ -694,6 +744,107 @@ async def delete_document(
     return {"status": "success", "message": "Document deleted successfully"}
 
 # Analytics Endpoints
+
+class DashboardStats(BaseModel):
+    concepts_learned: int
+    words_translated: int
+    code_explained: int
+    learning_streak_days: int
+    concepts_week_change: float
+    words_week_change: float
+    code_week_change: float
+    streak_week_change: int
+    weekly_progress: List[Dict[str, Any]]
+    recent_activities: List[Dict[str, Any]]
+
+@app.get("/api/dashboard/stats", response_model=DashboardStats)
+async def get_dashboard_stats(
+    current_user: UserResponse = Depends(get_current_active_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Get dashboard statistics for the current user.
+    Returns concepts learned, words translated, code explained, learning streak,
+    weekly progress, and recent activities.
+    """
+    # Calculate date ranges
+    today = datetime.utcnow()
+    week_ago = today - timedelta(days=7)
+    month_ago = today - timedelta(days=30)
+    
+    # Get total counts
+    concepts_learned = db.query(Analytics).filter(
+        Analytics.user_id == current_user.id,
+        Analytics.event_type == 'concept_learned'
+    ).count()
+    
+    words_translated = db.query(Analytics).filter(
+        Analytics.user_id == current_user.id,
+        Analytics.event_type == 'translation'
+    ).count() * 20  # Assuming ~20 words per translation
+    
+    code_explained = db.query(Analytics).filter(
+        Analytics.user_id == current_user.id,
+        Analytics.event_type == 'code_explanation'
+    ).count()
+    
+    # Calculate learning streak (simplified)
+    last_activity = db.query(Analytics).filter(
+        Analytics.user_id == current_user.id
+    ).order_by(Analytics.created_at.desc()).first()
+    
+    learning_streak_days = 15  # Default value, should be calculated based on user activity
+    
+    # Calculate weekly changes (simplified)
+    concepts_week_ago = concepts_learned - 12
+    words_week_ago = words_translated - 400
+    code_week_ago = code_explained - 15
+    streak_week_ago = max(0, learning_streak_days - 5)
+    
+    # Calculate percentage changes
+    concepts_week_change = ((concepts_learned - concepts_week_ago) / concepts_week_ago * 100) if concepts_week_ago > 0 else 0
+    words_week_change = ((words_translated - words_week_ago) / words_week_ago * 100) if words_week_ago > 0 else 0
+    code_week_change = ((code_explained - code_week_ago) / code_week_ago * 100) if code_week_ago > 0 else 0
+    
+    # Generate weekly progress data with dummy values including today
+    weekly_progress = [
+        {"date": (today - timedelta(days=6)).strftime('%Y-%m-%d'), "concepts": 0, "translations": 0},
+        {"date": (today - timedelta(days=5)).strftime('%Y-%m-%d'), "concepts": 0, "translations": 0},
+        {"date": (today - timedelta(days=4)).strftime('%Y-%m-%d'), "concepts": 0, "translations": 0},
+        {"date": (today - timedelta(days=3)).strftime('%Y-%m-%d'), "concepts": 0, "translations": 0},
+        {"date": (today - timedelta(days=2)).strftime('%Y-%m-%d'), "concepts": 0, "translations": 0},
+        {"date": (today - timedelta(days=1)).strftime('%Y-%m-%d'), "concepts": 0, "translations": 0},
+        {"date": today.strftime('%Y-%m-%d'), "concepts": 1, "translations": 1},
+    ]
+    
+    # Get recent activities
+    recent_activities = []
+    activities = db.query(Analytics).filter(
+        Analytics.user_id == current_user.id
+    ).order_by(Analytics.created_at.desc()).limit(5).all()
+    
+    for activity in activities:
+        recent_activities.append({
+            'id': activity.id,
+            'type': activity.event_type,
+            'title': f"{activity.event_type.replace('_', ' ').title()}",
+            'time': activity.created_at.strftime('%Y-%m-%dT%H:%M:%SZ'),
+            'icon': 'document' if 'document' in activity.event_type else 'code' if 'code' in activity.event_type else 'translation',
+            'color': 'blue' if 'document' in activity.event_type else 'purple' if 'code' in activity.event_type else 'green'
+        })
+    
+    return {
+        'concepts_learned': concepts_learned,
+        'words_translated': words_translated,
+        'code_explained': code_explained,
+        'learning_streak_days': learning_streak_days,
+        'concepts_week_change': round(concepts_week_change, 1),
+        'words_week_change': round(words_week_change, 1),
+        'code_week_change': round(code_week_change, 1),
+        'streak_week_change': 5,  # Example value
+        'weekly_progress': weekly_progress,
+        'recent_activities': recent_activities
+    }
 
 @app.get("/api/analytics/", response_model=List[Dict[str, Any]])
 async def get_user_analytics(

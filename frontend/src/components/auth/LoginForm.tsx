@@ -11,8 +11,8 @@ interface LoginFormProps {
 }
 
 export function LoginForm({ onSwitchToSignup }: LoginFormProps) {
-  const [email, setEmail] = useState('demo@langlift.com');
-  const [password, setPassword] = useState('password123');
+  const [email, setEmail] = useState('adulavivekgoud@gmail.com');
+  const [password, setPassword] = useState('Viv@123');
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   
@@ -119,14 +119,6 @@ export function LoginForm({ onSwitchToSignup }: LoginFormProps) {
           >
             Sign up here
           </button>
-        </p>
-      </div>
-
-      <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-        <p className="text-sm text-blue-800">
-          <strong>Demo credentials:</strong><br />
-          Email: demo@langlift.com<br />
-          Password: password123
         </p>
       </div>
     </motion.div>

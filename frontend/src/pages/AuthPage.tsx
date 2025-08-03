@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { BookOpen, GraduationCap, Globe, Zap } from 'lucide-react';
 import { LoginForm } from '../components/auth/LoginForm';
 import { SignupForm } from '../components/auth/SignupForm';
+import { BackButton } from '../components/ui/BackButton';
 
 export function AuthPage() {
   const [isLogin, setIsLogin] = useState(true);
@@ -10,6 +11,11 @@ export function AuthPage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50">
       <div className="flex min-h-screen">
+        {/* Back button for mobile */}
+        <div className="lg:hidden absolute top-4 left-4 z-50">
+          <BackButton className="bg-white/80 hover:bg-white" />
+        </div>
+        
         {/* Left side - Hero */}
         <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-blue-600 to-purple-700 p-12 flex-col justify-center relative overflow-hidden">
           <div className="absolute inset-0 bg-black opacity-10" />
